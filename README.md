@@ -1,0 +1,116 @@
+# Vision Board
+
+A full-stack vision board generator that turns personal goals into a downloadable visual collage. Users describe their aspirations, generate an inspiration board with curated imagery, rearrange the layout, and export the final result as a PDF.
+
+## Project Structure
+
+- `client/` - React + Vite frontend
+- `server/` - Express backend for secure image fetching
+
+## Key Features
+
+- Guided form for personal goals and life categories
+- Dynamic board generation from user input
+- Drag-and-drop tile positioning
+- PDF export
+- Friendly client-side validation
+- Server-side image fetching through the Unsplash API
+- Graceful API limit messaging when requests are temporarily unavailable
+- Unsplash photo credit display
+- No authentication or database required
+
+## Tech Stack
+
+### Frontend
+
+- React 19
+- Vite
+- Axios
+- html2canvas
+- jsPDF
+- CSS
+
+### Backend
+
+- Node.js
+- Express
+- Axios
+- CORS
+- dotenv
+
+### External API
+
+- Unsplash API
+
+## How It Works
+
+1. The user fills in their name, main goal, and optional category prompts.
+2. The frontend sends the selected categories to the backend.
+3. The backend requests one relevant image per category from Unsplash.
+4. The frontend renders the collage and allows repositioning the tiles.
+5. The user downloads the final board as a PDF.
+
+## Local Setup
+
+### Prerequisites
+
+- Node.js 18 or later
+- An Unsplash access key
+
+### Backend
+
+Create `server/.env`:
+
+```env
+UNSPLASH_ACCESS_KEY=your_unsplash_access_key
+PORT=5000
+```
+
+Run:
+
+```bash
+cd server
+npm install
+npm run dev
+```
+
+### Frontend
+
+Optionally create `client/.env`:
+
+```env
+VITE_API_URL=http://localhost:5000
+```
+
+Run:
+
+```bash
+cd client
+npm install
+npm run dev
+```
+
+## Deployment
+
+The project supports a single-service deployment on Render.
+
+Recommended Render setup:
+
+- Service type: `Web Service`
+- Build Command: `npm install && npm run install:all && npm run build`
+- Start Command: `npm start`
+- Environment variable: `UNSPLASH_ACCESS_KEY`
+
+How it works in production:
+
+- Render runs the frontend build inside `client/`
+- Express serves the generated files from `client/dist`
+- The same Node service also handles `/api/images`
+
+This keeps the Unsplash key on the server while allowing the app to run behind one Render service and one public URL.
+
+## Git Notes
+
+- Do not commit `server/.env`
+- Do not commit `node_modules`
+- Do not commit build output such as `client/dist`
