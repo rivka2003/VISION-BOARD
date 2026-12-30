@@ -125,6 +125,19 @@ The browser also counts up to 12 successful boards per UTC day.
 A restart clears the in-memory limits. If you add more instances, use a shared
 store. Run `npm --prefix server test` to check the limits without using API quota.
 
+## Optional Umami analytics
+
+For the public Render site, set `VITE_UMAMI_WEBSITE_ID` to the public website ID
+from Umami Cloud and rebuild the client. Never put an API key in a Vite variable.
+Leave this setting unset to disable analytics. Local and preview hosts do not load
+the tracker.
+
+In Umami, open Vision Board and select Events. `Board generated` counts a
+successful result with at least one matching photo. `PDF download started` counts
+a save request after the PDF has been created. Neither event includes form values.
+Repeat actions can count more than once. Opt-outs and blocked trackers can reduce
+the totals.
+
 ## Git Notes
 
 - Do not commit `server/.env`

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
 import html2canvas from 'html2canvas'
 import jsPDF from 'jspdf'
+import { trackEvent } from './analytics'
 import './App.css'
 import boardBackground from './assets/images/board-backround.avif'
 
@@ -137,6 +138,7 @@ function App() {
       if (!sameLayout) setTilePositions({})
       setImageTiles(matches)
       setGeneratedMeta({ name: safeName, mainGoal: safeMainGoal })
+      trackEvent('Board generated')
       localStorage.setItem(getDailyKey(), String(storedCount + 1))
     } catch (err) {
       const message = ERRORS.get(err.response?.data?.code)
@@ -274,6 +276,7 @@ function App() {
 
     pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height)
     pdf.save('vision-board.pdf')
+    trackEvent('PDF download started')
   }
 
   return (
