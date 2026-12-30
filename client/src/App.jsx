@@ -13,21 +13,21 @@ const MAX_GENERATIONS_PER_DAY = 12
 const MIN_SECONDS_BETWEEN_GENERATIONS = 5
 
 const CATEGORY_FIELDS = [
-  { id: 'hobby', label: 'Hobby' },
-  { id: 'dreamJob', label: 'Dream Job' },
-  { id: 'travel', label: 'Travel Destination' },
-  { id: 'health', label: 'Health' },
-  { id: 'relationships', label: 'Relationships' },
-  { id: 'finance', label: 'Finance' },
-  { id: 'learning', label: 'Learning' },
-  { id: 'home', label: 'Home' },
-  { id: 'adventure', label: 'Adventure' },
-  { id: 'creativity', label: 'Creativity' },
+  { id: 'hobby', label: 'Hobby', example: 'e.g. Pottery' },
+  { id: 'dreamJob', label: 'Dream Job', example: 'e.g. Architect' },
+  { id: 'travel', label: 'Travel Destination', example: 'e.g. Amalfi Coast' },
+  { id: 'health', label: 'Health', example: 'e.g. Morning yoga' },
+  { id: 'relationships', label: 'Relationships', example: 'e.g. Family dinners' },
+  { id: 'finance', label: 'Finance', example: 'e.g. A new home' },
+  { id: 'learning', label: 'Learning', example: 'e.g. Playing piano' },
+  { id: 'home', label: 'Home', example: 'e.g. A sunny kitchen' },
+  { id: 'adventure', label: 'Adventure', example: 'e.g. Alpine hike' },
+  { id: 'creativity', label: 'Creativity', example: 'e.g. Watercolor' },
 ]
 
 const CAPTION_FIELDS = [
-  { id: 'captionOne', label: 'Caption One' },
-  { id: 'captionTwo', label: 'Caption Two' },
+  { id: 'captionOne', label: 'Caption One', example: 'e.g. Slow mornings' },
+  { id: 'captionTwo', label: 'Caption Two', example: 'e.g. A fresh start' },
 ]
 
 const API_BASE = import.meta.env.VITE_API_URL || ''
@@ -65,12 +65,11 @@ const getDailyKey = () => {
 
 function App() {
   const [form, setForm] = useState(emptyForm)
-  const [generatedCategories, setGeneratedCategories] = useState([])
+  const [imageTiles, setImageTiles] = useState([])
   const [generatedMeta, setGeneratedMeta] = useState({
     name: '',
     mainGoal: '',
   })
-  const [images, setImages] = useState({})
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
   const [tilePositions, setTilePositions] = useState({})
@@ -111,19 +110,9 @@ function App() {
       return
     }
 
-    const categories = CATEGORY_FIELDS.map((field) => ({
-      id: field.id,
-      label: field.label,
-      query: cleanInput(form[field.id]),
-    }))
-      .concat(
-        CAPTION_FIELDS.map((field) => ({
-          id: field.id,
-          label: cleanInput(form[field.id]),
-          query: cleanInput(form[field.id]),
-        }))
-      )
-      .filter((item) => item.query.length > 0)
+    const categories = [...CATEGORY_FIELDS, ...CAPTION_FIELDS]
+      .map(({ id }) => ({ id, query: cleanInput(form[id]) }))
+      .filter(({ query }) => query.length > 0)
 
     if (categories.length === 0) {
       setError('Add at least one category to generate the board.')
@@ -132,14 +121,23 @@ function App() {
 
     setIsLoading(true)
     try {
-      const response = await axios.post(`${API_BASE}/api/images`, {
-        categories: categories.map(({ id, query }) => ({ id, query })),
-      })
-      setGeneratedCategories(categories)
-      setGeneratedMeta({ name: safeName, mainGoal: safeMainGoal })
-      setImages(response.data.images)
-      localStorage.setItem(getDailyKey(), String(storedCount + 1))
+      const response = await axios.post(`${API_BASE}/api/images`, { categories })
+      const matches = categories
+        .map(({ id }) => ({ id, image: response.data.images[id] }))
+        .filter(({ image }) => image?.url)
+
       setLastGeneratedAt(now)
+      if (!matches.length) {
+        setError('We couldn’t find photos for those words. Try a simpler description.')
+        return
+      }
+
+      const sameLayout = matches.length === imageTiles.length &&
+        matches.every(({ id }, index) => id === imageTiles[index].id)
+      if (!sameLayout) setTilePositions({})
+      setImageTiles(matches)
+      setGeneratedMeta({ name: safeName, mainGoal: safeMainGoal })
+      localStorage.setItem(getDailyKey(), String(storedCount + 1))
     } catch (err) {
       const message = ERRORS.get(err.response?.data?.code)
       setError(message || (err.response?.status === 429
@@ -151,21 +149,8 @@ function App() {
   }
 
   const boardLayout = useMemo(() => {
-    if (generatedCategories.length === 0) {
-      return { tiles: [], credits: [] }
-    }
-
-    const imageTiles = generatedCategories.map((item) => ({
-      type: 'image',
-      id: item.id,
-      label: item.label,
-      query: item.query,
-      image: images[item.id],
-      imageUrl: images[item.id]?.url || '',
-    }))
-
     const credits = imageTiles
-      .map((tile) => (tile.imageUrl ? tile.image?.credit : null))
+      .map(({ image }) => image.credit)
       .filter(Boolean)
       .map((credit, index) => ({ ...credit, id: `${credit.photoUrl}-${index}` }))
 
@@ -186,13 +171,13 @@ function App() {
       { top: '98%', left: '66%', rotate: -3, size: 'small' },
     ]
 
-    const tiles = [...imageTiles].map((tile, index) => ({
+    const tiles = imageTiles.map((tile, index) => ({
       ...tile,
       position: positionMap[index % positionMap.length],
     }))
 
     return { tiles, credits }
-  }, [generatedCategories, images])
+  }, [imageTiles])
 
   useEffect(() => {
     if (boardLayout.tiles.length === 0) {
@@ -256,7 +241,7 @@ function App() {
 
     const assetUrls = [
       boardBackground,
-      ...boardLayout.tiles.map((tile) => tile.image?.url).filter(Boolean),
+      ...boardLayout.tiles.map((tile) => tile.image.url),
     ]
 
     await Promise.all(
@@ -294,27 +279,24 @@ function App() {
   return (
     <div className="page">
       <header className="hero">
-        <p className="eyebrow">Personal Vision Board Generator</p>
-        <h1>Give your goals a place to live.</h1>
-        <p className="subhead">
-          The Manifestation Effect is the simple idea that seeing your intentions daily
-          helps your brain notice opportunities and build habits that align with them.
+        <h1>Vision Board</h1>
+        <svg className="flourish" viewBox="0 0 300 45" fill="none" aria-hidden="true">
+          <path d="M3 24Q48 18 125 22Q60 22 6 26Z M174 22Q244 17 298 23Q244 21 175 25Z" fill="currentColor" />
+          <path d="M148 40C145 31 128 4 138 5C144 5 148 15 149 21C154 11 165 -1 168 5C172 13 153 29 147 41"
+            stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <p>
+          Choosing photos can help you get clear on what you want.
+          Each time you see your board, ask yourself, <em>&ldquo;What&rsquo;s one small step I can take today?&rdquo;</em>
         </p>
       </header>
 
-      <section className="panel">
-        <div className="panel__intro">
-          <h2>Start your board</h2>
-          <p>
-            Fill the categories that feel meaningful. We will fetch one image per
-            category and build a clean grid with your name in the center.
-          </p>
-        </div>
-
+      <section className="panel paper" aria-label="Create a vision board">
         <form className="board-form" onSubmit={handleGenerate}>
+          <h2>About you</h2>
           <div className="form-row">
             <label>
-              Name <span>*</span>
+              <span>Name <b>*</b></span>
               <input
                 type="text"
                 name="name"
@@ -326,37 +308,25 @@ function App() {
               />
             </label>
             <label>
-              Main Goal <span>*</span>
+              <span>Main Goal <b>*</b></span>
               <input
                 type="text"
                 name="mainGoal"
                 value={form.mainGoal}
                 onChange={handleChange}
-                placeholder="Your main intention"
+                placeholder="What do you want to achieve?"
                 maxLength={MAX_INPUT_LEN}
                 required
               />
             </label>
           </div>
 
-          <div className="form-grid">
-            {CATEGORY_FIELDS.map((field) => (
-              <label key={field.id}>
-                {field.label}
-                <input
-                  type="text"
-                  name={field.id}
-                  value={form[field.id]}
-                  onChange={handleChange}
-                  placeholder={`e.g., ${field.label}`}
-                  maxLength={MAX_INPUT_LEN}
-                />
-              </label>
-            ))}
+          <div className="inspiration">
+            <h2>Your inspiration</h2>
+            <p>Fill in at least one field below. We’ll add a photo for each match.</p>
           </div>
-
-          <div className="form-row">
-            {CAPTION_FIELDS.map((field) => (
+          <div className="form-grid">
+            {[...CATEGORY_FIELDS, ...CAPTION_FIELDS].map((field) => (
               <label key={field.id}>
                 {field.label}
                 <input
@@ -364,7 +334,7 @@ function App() {
                   name={field.id}
                   value={form[field.id]}
                   onChange={handleChange}
-                  placeholder="Write any caption you want"
+                  placeholder={field.example}
                   maxLength={MAX_INPUT_LEN}
                 />
               </label>
@@ -375,6 +345,9 @@ function App() {
 
           <div className="form-actions">
             <button type="submit" disabled={isLoading}>
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+                <path d="M10 3C11 10 12 12 19 13C12 14 11 16 10 23C9 16 8 14 1 13C8 12 9 10 10 3ZM19 0Q19 5 24 5Q19 5 19 10Q19 5 14 5Q19 5 19 0ZM19 16Q19 19 22 19Q19 19 19 22Q19 19 16 19Q19 19 19 16Z" />
+              </svg>
               {isLoading ? 'Building your board...' : 'Generate Vision Board'}
             </button>
             <p className="privacy-note">
@@ -386,18 +359,14 @@ function App() {
         </form>
       </section>
 
-      <section className="panel">
+      <section className="panel result" hidden={!boardLayout.tiles.length}>
         <div className="panel__intro">
           <h2>Your vision board</h2>
-          <p>Download it as a PDF and keep it close to your daily routine.</p>
+          <p>Drag the photos into place, then download your board as a PDF.</p>
         </div>
 
         <div className="board-wrap">
-          {boardLayout.tiles.length === 0 ? (
-            <div className="board-placeholder">
-              <p>Generate your board to see the collage here.</p>
-            </div>
-          ) : (
+          {boardLayout.tiles.length > 0 && (
             <div
               className="board"
               ref={boardRef}
@@ -419,37 +388,23 @@ function App() {
                 {boardLayout.tiles.map((tile) => {
                   const { top, left, rotate, size } =
                     tilePositions[tile.id] || tile.position
-                  const hasImage = Boolean(tile.imageUrl)
-                  const safeImageUrl = hasImage ? encodeURI(tile.imageUrl) : ''
+                  const safeImageUrl = encodeURI(tile.image.url)
 
                   return (
                     <div
                       key={tile.id}
-                      className={`tile tile--image tile--${size} ${
-                        hasImage ? 'tile--has-image' : ''
-                      }`}
+                      className={`tile tile--image tile--${size} tile--has-image`}
                       style={{
                         top,
                         left,
                         transform: `translate(-50%, -50%) rotate(${rotate}deg)`,
-                        backgroundImage: hasImage
-                          ? `url("${safeImageUrl}"), url("${PIN_SVG}")`
-                          : undefined,
-                        backgroundSize: hasImage ? 'cover, 22px 22px' : undefined,
-                        backgroundPosition: hasImage ? 'center, 50% 6px' : undefined,
-                        backgroundRepeat: hasImage ? 'no-repeat, no-repeat' : undefined,
+                        backgroundImage: `url("${safeImageUrl}"), url("${PIN_SVG}")`,
+                        backgroundSize: 'cover, 22px 22px',
+                        backgroundPosition: 'center, 50% 6px',
+                        backgroundRepeat: 'no-repeat, no-repeat',
                       }}
                       onPointerDown={(event) => handlePointerDown(event, tile.id)}
-                    >
-                      {hasImage ? (
-                        null
-                      ) : (
-                        <div className="tile__empty">
-                          <p>No image found</p>
-                          <span>{tile.query}</span>
-                        </div>
-                      )}
-                    </div>
+                    />
                   )
                 })}
               </div>
