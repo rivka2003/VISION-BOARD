@@ -31,6 +31,12 @@ const CAPTION_FIELDS = [
 ]
 
 const API_BASE = import.meta.env.VITE_API_URL || ''
+const ERRORS = new Map([
+  ['IMAGE_LIMIT', 'Lots of people are creating boards right now! Please come back a little later for more photos. Your entries will stay here while you keep this page open.'],
+  ['VISITOR_LIMIT', 'You have reached the hourly limit for this connection. Please try again later.'],
+  ['SLOW_DOWN', 'Please wait a few seconds before creating another board.'],
+  ['INVALID_BOARD', 'Please check your entries. Use up to 60 characters per field and leave out angle brackets.'],
+])
 
 const emptyForm = CATEGORY_FIELDS.reduce(
   (acc, field) => {
@@ -63,8 +69,6 @@ function App() {
   const [generatedMeta, setGeneratedMeta] = useState({
     name: '',
     mainGoal: '',
-    captionOne: '',
-    captionTwo: '',
   })
   const [images, setImages] = useState({})
   const [isLoading, setIsLoading] = useState(false)
@@ -127,26 +131,20 @@ function App() {
     }
 
     setIsLoading(true)
-    setGeneratedCategories(categories)
-    setGeneratedMeta({
-      name: safeName,
-      mainGoal: safeMainGoal,
-      captionOne: cleanInput(form.captionOne),
-      captionTwo: cleanInput(form.captionTwo),
-    })
-
     try {
-      const response = await axios.post(`${API_BASE}/api/images`, { categories })
-      setImages(response.data?.images || {})
+      const response = await axios.post(`${API_BASE}/api/images`, {
+        categories: categories.map(({ id, query }) => ({ id, query })),
+      })
+      setGeneratedCategories(categories)
+      setGeneratedMeta({ name: safeName, mainGoal: safeMainGoal })
+      setImages(response.data.images)
       localStorage.setItem(getDailyKey(), String(storedCount + 1))
       setLastGeneratedAt(now)
     } catch (err) {
-      const serverMessage =
-        err.response?.data?.userMessage ||
-        err.response?.data?.details ||
-        err.response?.data?.error ||
-        'Failed to fetch images. Check the server and API key.'
-      setError(serverMessage)
+      const message = ERRORS.get(err.response?.data?.code)
+      setError(message || (err.response?.status === 429
+        ? ERRORS.get('IMAGE_LIMIT')
+        : 'We could not load your photos right now. Please try again in a little while.'))
     } finally {
       setIsLoading(false)
     }
@@ -373,14 +371,16 @@ function App() {
             ))}
           </div>
 
-          {error && <p className="form-error">{error}</p>}
+          {error && <p className="form-error" role="alert">{error}</p>}
 
           <div className="form-actions">
             <button type="submit" disabled={isLoading}>
               {isLoading ? 'Building your board...' : 'Generate Vision Board'}
             </button>
             <p className="privacy-note">
-              Privacy first: no sign-up, no database, nothing is saved.
+              Your name and main goal stay in this browser. We send categories and
+              captions to Unsplash to find photos, so leave out private details.
+              We don't store your board. This browser keeps a daily usage count.
             </p>
           </div>
         </form>

@@ -8,4 +8,5 @@ Thumbs.db
 .env
 server/.env
 .env.local
-.env.*.local
+.env.*
+!.env.example

@@ -54,7 +54,7 @@ A full-stack vision board generator that turns personal goals into a downloadabl
 
 ### Prerequisites
 
-- Node.js 18 or later
+- Node.js 22.12 or later
 - An Unsplash access key
 
 ### Backend
@@ -76,7 +76,7 @@ npm run dev
 
 ### Frontend
 
-Optionally create `client/.env`:
+For local development, create `client/.env` and use the Vite server on port 5173. Leave this variable unset on Render.
 
 ```env
 VITE_API_URL=http://localhost:5000
@@ -108,6 +108,22 @@ How it works in production:
 - The same Node service also handles `/api/images`
 
 This keeps the Unsplash key on the server while allowing the app to run behind one Render service and one public URL.
+
+## Privacy and image limits
+
+The browser sends category and caption searches to the server. The server forwards
+the searches to Unsplash. The name, main goal and PDF stay in the browser.
+The server accepts browser submissions from the Render service URL supplied in
+`RENDER_EXTERNAL_URL`. Keep the Unsplash access key in the server environment only.
+
+Each board uses one search per distinct query. A single server instance keeps a
+rolling one-hour count in memory, starting at 50 searches and adjusting to the
+limit reported by Unsplash. One IP can generate up to 12 boards per hour and
+use at most half the search budget, with five seconds between requests.
+The browser also counts up to 12 successful boards per UTC day.
+
+A restart clears the in-memory limits. If you add more instances, use a shared
+store. Run `npm --prefix server test` to check the limits without using API quota.
 
 ## Git Notes
 
