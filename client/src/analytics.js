@@ -1,5 +1,5 @@
 // Public website ID only. Never put an Umami API key in the browser bundle.
-const websiteId = import.meta.env.VITE_UMAMI_WEBSITE_ID
+const websiteId = import.meta.env.VITE_UMAMI_WEBSITE_ID ?? 'a3905d83-9faa-4df8-a8bd-484925acd2a2'
 
 function loadAnalytics() {
   if (!import.meta.env.PROD || !websiteId ||

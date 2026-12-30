@@ -127,10 +127,10 @@ store. Run `npm --prefix server test` to check the limits without using API quot
 
 ## Optional Umami analytics
 
-For the public Render site, set `VITE_UMAMI_WEBSITE_ID` to the public website ID
-from Umami Cloud and rebuild the client. Never put an API key in a Vite variable.
-Leave this setting unset to disable analytics. Local and preview hosts do not load
-the tracker.
+The public Render site uses the Umami Cloud website ID in `client/src/analytics.js`.
+No Render configuration is required. To override the ID, set `VITE_UMAMI_WEBSITE_ID`
+and rebuild the client. An explicitly empty value disables analytics. Never put an
+API key in a Vite variable. Local and preview hosts do not load the tracker.
 
 In Umami, open Vision Board and select Events. `Board generated` counts a
 successful result with at least one matching photo. `PDF download started` counts
