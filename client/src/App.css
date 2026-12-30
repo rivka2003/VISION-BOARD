@@ -305,6 +305,36 @@ button.secondary {
   text-decoration: underline;
 }
 
+.site-credit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.site-credit::before,
+.site-credit::after {
+  content: '';
+  flex: 0 1 48px;
+  height: 1px;
+  background: rgba(192, 106, 43, 0.45);
+}
+
+.site-credit span {
+  flex: 0 0 auto;
+  max-width: 100%;
+  text-align: center;
+}
+
+.site-credit strong {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
 @media (max-width: 560px) {
   .page {
     padding: 48px 18px 64px;

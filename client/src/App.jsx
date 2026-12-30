@@ -486,6 +486,10 @@ function App() {
           </div>
         )}
       </section>
+
+      <footer className="site-credit">
+        <span>Created by <strong>Rebecca Blum</strong></span>
+      </footer>
     </div>
   )
 }
