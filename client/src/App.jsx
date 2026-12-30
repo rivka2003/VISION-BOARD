@@ -351,9 +351,7 @@ function App() {
               {isLoading ? 'Building your board...' : 'Generate Vision Board'}
             </button>
             <p className="privacy-note">
-              Your name and main goal stay in this browser. We send categories and
-              captions to Unsplash to find photos, so leave out private details.
-              We don't store your board. This browser keeps a daily usage count.
+              Your name and main goal stay on your device. We don’t save your board.
             </p>
           </div>
         </form>
