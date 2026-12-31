@@ -44,7 +44,7 @@ A full-stack vision board generator that turns personal goals into a downloadabl
 
 ## How It Works
 
-1. The user fills in their name, main goal, and optional category prompts.
+1. The user enters their name, main goal, at least one photo topic and up to two optional quotes. Quotes can be edited directly in the form without regenerating the board.
 2. The frontend sends the selected categories to the backend.
 3. The backend requests one relevant image per category from Unsplash.
 4. The frontend renders the collage and allows repositioning the tiles.
@@ -111,7 +111,7 @@ This keeps the Unsplash key on the server while allowing the app to run behind o
 
 ## Privacy and image limits
 
-The name, main goal and PDF stay in the browser. Only the eight photo topics are
+The name, main goal, optional quotes and PDF stay in the browser. Only the eight photo topics are
 searchable. The server sends distinct queries to Unsplash. Credit links include
 the referral parameters. See `client/public/privacy.html` for the visitor policy.
 

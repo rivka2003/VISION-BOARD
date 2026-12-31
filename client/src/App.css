@@ -226,6 +226,7 @@ button:hover:not(:disabled) {
 }
 
 .board-inner {
+  container-type: inline-size;
   position: absolute;
   inset: 6% 10% 6% 10%;
   border-radius: 18px;
@@ -278,15 +279,26 @@ button:hover:not(:disabled) {
 }
 
 .tile--caption {
-  background: rgba(255, 252, 246, 0.95);
-  padding: 16px;
-  font-size: 0.95rem;
-  color: #2f2a24;
+  width: 31%;
+  aspect-ratio: auto;
+  overflow: visible;
+  min-height: 10%;
+  padding: 1.6% 2%;
+  border-radius: 8px;
+  background: #fff7fa;
+  color: var(--wine);
+  font: italic 600 clamp(10px, 2.65cqi, 1.2rem)/1.16 Georgia, serif;
   text-align: center;
+  user-select: none;
+}
+
+.tile--caption .long-quote {
+  font-size: clamp(8px, 2.1cqi, 1rem);
 }
 
 .tile--caption p {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .board-name {

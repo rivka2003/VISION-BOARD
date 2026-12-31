@@ -178,7 +178,7 @@ test('unsupported download origins and missing photos release report capacity', 
 test('removed inputs cannot start a search', async (t) => {
   const search = t.mock.fn()
   const post = await start(t, search)
-  for (const id of ['home','creativity','captionOne','captionTwo']) {
+  for (const id of ['home','creativity','captionOne','captionTwo','motivation','mindset']) {
     assert.equal((await post({ categories: [{ id, query:'flowers' }] })).status, 400)
   }
   assert.equal(search.mock.callCount(), 0)

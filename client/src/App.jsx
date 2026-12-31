@@ -24,6 +24,13 @@ const CATEGORY_FIELDS = [
   { id: 'adventure', label: 'Adventure', example: 'e.g. Alpine hike' },
 ]
 
+const QUOTE_FIELDS = [
+  { id: 'motivation', label: 'Motivation quote', example: 'e.g. Take one small step today',
+    position: { top: '86%', left: '19%', rotate: -3 } },
+  { id: 'mindset', label: 'Mindset quote', example: 'e.g. I can learn as I go',
+    position: { top: '86%', left: '81%', rotate: 3 } },
+]
+
 const API_BASE = import.meta.env.VITE_API_URL || ''
 const ERRORS = new Map([
   ['IMAGE_LIMIT', 'So many dreams are taking shape right now! We’ve reached our hourly photo limit. Please try again in about an hour.'],
@@ -34,7 +41,7 @@ const ERRORS = new Map([
   ['INVALID_BOARD', 'Please check your entries. Use up to 60 characters per field and leave out angle brackets.'],
 ])
 
-const emptyForm = CATEGORY_FIELDS.reduce(
+const emptyForm = [...CATEGORY_FIELDS, ...QUOTE_FIELDS].reduce(
   (acc, field) => {
     acc[field.id] = ''
     return acc
@@ -154,7 +161,7 @@ function App() {
     }
 
     if (categories.length === 0) {
-      setError('Add at least one category to generate the board.')
+      setError('Add at least one photo topic to generate the board.')
       return
     }
 
@@ -233,11 +240,11 @@ function App() {
 
     setTilePositions((prev) => {
       const next = { ...prev }
-      boardLayout.tiles.forEach((tile) => {
+      for (const tile of [...boardLayout.tiles, ...QUOTE_FIELDS]) {
         if (!next[tile.id]) {
           next[tile.id] = { ...tile.position }
         }
-      })
+      }
       return next
     })
   }, [boardLayout.tiles])
@@ -384,7 +391,7 @@ function App() {
 
           <div className="inspiration">
             <h2>Your inspiration</h2>
-            <p>Fill in at least one field below. We’ll add a photo for each match.</p>
+            <p>Choose at least one photo topic. We’ll add a photo for each match.</p>
           </div>
           <div className="form-grid">
             {CATEGORY_FIELDS.map((field) => (
@@ -396,6 +403,23 @@ function App() {
                   value={form[field.id]}
                   onChange={handleChange}
                   placeholder={field.example}
+                  maxLength={MAX_INPUT_LEN}
+                />
+              </label>
+            ))}
+          </div>
+
+          <div className="form-row">
+            {QUOTE_FIELDS.map(({ id, label, example }) => (
+              <label key={id}>
+                {label} (optional)
+                <input
+                  type="text"
+                  name={id}
+                  dir="auto"
+                  value={form[id]}
+                  onChange={handleChange}
+                  placeholder={example}
                   maxLength={MAX_INPUT_LEN}
                 />
               </label>
@@ -414,7 +438,7 @@ function App() {
               {isLoading ? 'Building your board...' : 'Generate Vision Board'}
             </button>
             <p className="privacy-note">
-              Your name and main goal stay on your device. We don’t save your board.{' '}
+              Your name, main goal and quotes stay on your device. We don’t save your board.{' '}
               <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a>
             </p>
           </div>
@@ -424,7 +448,7 @@ function App() {
       <section className="panel result" hidden={!boardLayout.tiles.length}>
         <div className="panel__intro">
           <h2>Your vision board</h2>
-          <p>Drag the photos into place, then download your board as a PDF.</p>
+          <p>Drag photos and quotes into place, then download your board as a PDF.</p>
         </div>
 
         <div className="board-wrap">
@@ -467,6 +491,22 @@ function App() {
                       }}
                       onPointerDown={(event) => handlePointerDown(event, tile.id)}
                     />
+                  )
+                })}
+
+                {QUOTE_FIELDS.map(({ id, position }) => {
+                  const quote = cleanInput(form[id])
+                  if (!quote) return null
+                  const { top, left, rotate } = tilePositions[id] || position
+                  return (
+                    <div
+                      key={id}
+                      className="tile tile--caption"
+                      style={{ top, left, transform: `translate(-50%, -50%) rotate(${rotate}deg)` }}
+                      onPointerDown={(event) => handlePointerDown(event, id)}
+                    >
+                      <p dir="auto" className={quote.length > 36 ? 'long-quote' : undefined}>{quote}</p>
+                    </div>
                   )
                 })}
               </div>
