@@ -111,16 +111,27 @@ This keeps the Unsplash key on the server while allowing the app to run behind o
 
 ## Privacy and image limits
 
-The browser sends category and caption searches to the server. The server forwards
-the searches to Unsplash. The name, main goal and PDF stay in the browser.
-The server accepts browser submissions from the Render service URL supplied in
-`RENDER_EXTERNAL_URL`. Keep the Unsplash access key in the server environment only.
+The name, main goal and PDF stay in the browser. Only the eight photo topics are
+searchable. The server sends distinct queries to Unsplash. Credit links include
+the referral parameters. See `client/public/privacy.html` for the visitor policy.
 
-Each board uses one search per distinct query. A single server instance keeps a
-rolling one-hour count in memory, starting at 50 searches and adjusting to the
-limit reported by Unsplash. One IP can generate up to 12 boards per hour and
-use at most half the search budget, with five seconds between requests.
-The browser also counts up to 12 successful boards per UTC day.
+`GET /api/availability` reads in-memory capacity without calling Unsplash. The form
+checks when opened, on focus and each visible minute. Capacity is an estimate,
+not a reservation. The server rechecks on submission. One instance uses a rolling
+hour with a default budget of 50, adjusted to the reported plan. Per IP, allow
+12 generation attempts and up to half the plan in searches per hour, five seconds
+apart. The browser also counts 12 successful boards per UTC day.
+
+Each distinct topic reserves one search and one possible photo download report.
+Misses and duplicate photos release unused report slots. With a fresh 50 requests,
+three eight-photo boards with one export each budget 48 requests. Repeated exports
+can use additional capacity. When the PDF save starts, the browser asynchronously
+posts a signed receipt to `/api/downloads`. It contains only server-validated
+Unsplash download links, a random ID and a 24-hour expiry. The server preserves
+query parameters, disables redirects and sends one notification per distinct
+photo. Reporting is best effort. No retries on network errors, rapid duplicate
+requests, invalid or expired receipts, or exhausted capacity. The PDF remains
+available even when reporting fails.
 
 A restart clears the in-memory limits. If you add more instances, use a shared
 store. Run `npm --prefix server test` to check the limits without using API quota.

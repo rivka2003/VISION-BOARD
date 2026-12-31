@@ -133,12 +133,24 @@ input:focus, button:focus-visible {
   outline-offset: 2px;
 }
 
-.form-error {
+.capacity-note, .form-error {
   color: #920333;
   background: #ffe6ee;
   padding: 12px 16px;
   border-radius: 10px;
   margin: 0;
+}
+
+.capacity-note {
+  padding: 14px 18px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.privacy-note a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  color: var(--wine);
 }
 
 .form-actions {
@@ -166,7 +178,7 @@ button {
 
 button:disabled {
   opacity: .65;
-  cursor: wait;
+  cursor: not-allowed;
 }
 
 button:hover:not(:disabled) {

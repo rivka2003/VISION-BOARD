@@ -21,20 +21,15 @@ const CATEGORY_FIELDS = [
   { id: 'relationships', label: 'Relationships', example: 'e.g. Family dinners' },
   { id: 'finance', label: 'Finance', example: 'e.g. A new home' },
   { id: 'learning', label: 'Learning', example: 'e.g. Playing piano' },
-  { id: 'home', label: 'Home', example: 'e.g. A sunny kitchen' },
   { id: 'adventure', label: 'Adventure', example: 'e.g. Alpine hike' },
-  { id: 'creativity', label: 'Creativity', example: 'e.g. Watercolor' },
-]
-
-const CAPTION_FIELDS = [
-  { id: 'captionOne', label: 'Caption One', example: 'e.g. Slow mornings' },
-  { id: 'captionTwo', label: 'Caption Two', example: 'e.g. A fresh start' },
 ]
 
 const API_BASE = import.meta.env.VITE_API_URL || ''
 const ERRORS = new Map([
-  ['IMAGE_LIMIT', 'Lots of people are creating boards right now! Please come back a little later for more photos. Your entries will stay here while you keep this page open.'],
-  ['VISITOR_LIMIT', 'You have reached the hourly limit for this connection. Please try again later.'],
+  ['IMAGE_LIMIT', 'So many dreams are taking shape right now! We’ve reached our hourly photo limit. Please try again in about an hour.'],
+  ['VISITOR_LIMIT', 'This connection has reached its hourly limit. Please try again in about an hour.'],
+  ['DAILY_LIMIT', 'You’ve reached today’s board limit on this device. Please come back tomorrow.'],
+  ['UNAVAILABLE', 'Photos are temporarily unavailable. Please try again a little later.'],
   ['SLOW_DOWN', 'Please wait a few seconds before creating another board.'],
   ['INVALID_BOARD', 'Please check your entries. Use up to 60 characters per field and leave out angle brackets.'],
 ])
@@ -44,7 +39,7 @@ const emptyForm = CATEGORY_FIELDS.reduce(
     acc[field.id] = ''
     return acc
   },
-  { name: '', mainGoal: '', captionOne: '', captionTwo: '' }
+  { name: '', mainGoal: '' }
 )
 
 const cleanInput = (value) => {
@@ -64,6 +59,14 @@ const getDailyKey = () => {
   return `vision-board-count-${dayKey}`
 }
 
+function dailyCount() {
+  try {
+    return Number(localStorage.getItem(getDailyKey()) || 0)
+  } catch {
+    return 0
+  }
+}
+
 function App() {
   const [form, setForm] = useState(emptyForm)
   const [imageTiles, setImageTiles] = useState([])
@@ -72,12 +75,57 @@ function App() {
     mainGoal: '',
   })
   const [isLoading, setIsLoading] = useState(false)
+  const [availability, setAvailability] = useState(null)
   const [error, setError] = useState('')
   const [tilePositions, setTilePositions] = useState({})
   const [lastGeneratedAt, setLastGeneratedAt] = useState(0)
   const boardRef = useRef(null)
   const boardInnerRef = useRef(null)
   const dragRef = useRef(null)
+
+  // This reads the local server budget only. It never searches Unsplash.
+  useEffect(() => {
+    const controller = new AbortController()
+    let pending = false
+    const check = async () => {
+      if (pending || document.hidden) return
+      pending = true
+      try {
+        const { data } = await axios.get(`${API_BASE}/api/availability`, {
+          signal: controller.signal, timeout: 6000,
+        })
+        if (Number.isInteger(data.maxPhotos)) setAvailability(data)
+      } catch (err) {
+        if (err.response?.data?.code === 'UNAVAILABLE') {
+          setAvailability({ maxPhotos: 0, code: 'UNAVAILABLE' })
+        }
+        // A failed status check alone should not prevent a normal submission.
+      } finally {
+        pending = false
+      }
+    }
+    check()
+    window.addEventListener('focus', check)
+    const timer = setInterval(check, 60000)
+    return () => {
+      controller.abort()
+      window.removeEventListener('focus', check)
+      clearInterval(timer)
+    }
+  }, [])
+
+  const categories = CATEGORY_FIELDS
+    .map(({ id }) => ({ id, query: cleanInput(form[id]) }))
+    .filter(({ query }) => query.length > 0)
+  const dailyLimit = dailyCount() >= MAX_GENERATIONS_PER_DAY
+  const maxPhotos = dailyLimit ? 0 : availability?.maxPhotos ?? CATEGORY_FIELDS.length
+  const searches = new Set(categories.map(({ query }) => query.toLowerCase())).size
+  const overLimit = searches > maxPhotos
+  const limitNotice = maxPhotos === 0
+    ? ERRORS.get(dailyLimit ? 'DAILY_LIMIT' : availability?.code)
+    : maxPhotos < CATEGORY_FIELDS.length
+      ? `We’re almost at our hourly limit. Choose ${maxPhotos === 1 ? 'one photo topic' : `up to ${maxPhotos} photo topics`} now, or come back in about an hour for a full board.`
+      : ''
 
   const handleChange = (event) => {
     const { name, value } = event.target
@@ -96,13 +144,7 @@ function App() {
       return
     }
 
-    const storedCount = Number(localStorage.getItem(getDailyKey()) || '0')
-    if (storedCount >= MAX_GENERATIONS_PER_DAY) {
-      setError(
-        `Daily limit reached (${MAX_GENERATIONS_PER_DAY}). Try again tomorrow.`
-      )
-      return
-    }
+    if (maxPhotos === 0 || overLimit) return
 
     const safeName = cleanInput(form.name)
     const safeMainGoal = cleanInput(form.mainGoal)
@@ -110,10 +152,6 @@ function App() {
       setError('Please fill in both Name and Main Goal.')
       return
     }
-
-    const categories = [...CATEGORY_FIELDS, ...CAPTION_FIELDS]
-      .map(({ id }) => ({ id, query: cleanInput(form[id]) }))
-      .filter(({ query }) => query.length > 0)
 
     if (categories.length === 0) {
       setError('Add at least one category to generate the board.')
@@ -137,14 +175,26 @@ function App() {
         matches.every(({ id }, index) => id === imageTiles[index].id)
       if (!sameLayout) setTilePositions({})
       setImageTiles(matches)
-      setGeneratedMeta({ name: safeName, mainGoal: safeMainGoal })
+      setGeneratedMeta({
+        name: safeName, mainGoal: safeMainGoal, receipt: response.data.receipt,
+      })
       trackEvent('Board generated')
-      localStorage.setItem(getDailyKey(), String(storedCount + 1))
+      try {
+        localStorage.setItem(getDailyKey(), String(dailyCount() + 1))
+      } catch {
+        // Server limits still apply when browser storage is disabled.
+      }
     } catch (err) {
-      const message = ERRORS.get(err.response?.data?.code)
-      setError(message || (err.response?.status === 429
-        ? ERRORS.get('IMAGE_LIMIT')
-        : 'We could not load your photos right now. Please try again in a little while.'))
+      const code = err.response?.data?.code
+      if (err.response?.status === 429 && code !== 'SLOW_DOWN') {
+        setAvailability({
+          maxPhotos: err.response.data?.maxPhotos ?? 0,
+          code: code === 'VISITOR_LIMIT' ? code : 'IMAGE_LIMIT',
+        })
+        return
+      }
+      const message = ERRORS.get(code)
+      setError(message || 'We could not load your photos right now. Please try again in a little while.')
     } finally {
       setIsLoading(false)
     }
@@ -164,13 +214,7 @@ function App() {
       { top: '60%', left: '18%', rotate: 2, size: 'medium' },
       { top: '60%', left: '50%', rotate: -3, size: 'medium' },
       { top: '60%', left: '82%', rotate: 2, size: 'medium' },
-      { top: '76%', left: '34%', rotate: -2, size: 'small' },
-      { top: '76%', left: '66%', rotate: 3, size: 'small' },
-      { top: '90%', left: '18%', rotate: -3, size: 'medium' },
-      { top: '90%', left: '50%', rotate: 2, size: 'medium' },
-      { top: '90%', left: '82%', rotate: -2, size: 'medium' },
-      { top: '98%', left: '34%', rotate: 3, size: 'small' },
-      { top: '98%', left: '66%', rotate: -3, size: 'small' },
+      { top: '80%', left: '50%', rotate: -2, size: 'small' },
     ]
 
     const tiles = imageTiles.map((tile, index) => ({
@@ -277,6 +321,15 @@ function App() {
     pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height)
     pdf.save('vision-board.pdf')
     trackEvent('PDF download started')
+    if (generatedMeta.receipt) {
+      // The PDF is already saved. Never wait for the provider to acknowledge it.
+      fetch(`${API_BASE}/api/downloads`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ receipt: generatedMeta.receipt }),
+        keepalive: true,
+      }).catch(() => {})
+    }
   }
 
   return (
@@ -296,6 +349,11 @@ function App() {
 
       <section className="panel paper" aria-label="Create a vision board">
         <form className="board-form" onSubmit={handleGenerate}>
+          {limitNotice && (
+            <p className="capacity-note" role="status">
+              {limitNotice} Your entries will stay here while this page is open.
+            </p>
+          )}
           <h2>About you</h2>
           <div className="form-row">
             <label>
@@ -329,7 +387,7 @@ function App() {
             <p>Fill in at least one field below. We’ll add a photo for each match.</p>
           </div>
           <div className="form-grid">
-            {[...CATEGORY_FIELDS, ...CAPTION_FIELDS].map((field) => (
+            {CATEGORY_FIELDS.map((field) => (
               <label key={field.id}>
                 {field.label}
                 <input
@@ -344,17 +402,20 @@ function App() {
             ))}
           </div>
 
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {overLimit ? (
+            <p className="form-error" role="alert">{limitNotice}</p>
+          ) : error && <p className="form-error" role="alert">{error}</p>}
 
           <div className="form-actions">
-            <button type="submit" disabled={isLoading}>
+            <button type="submit" disabled={isLoading || !maxPhotos || overLimit}>
               <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
                 <path d="M10 3C11 10 12 12 19 13C12 14 11 16 10 23C9 16 8 14 1 13C8 12 9 10 10 3ZM19 0Q19 5 24 5Q19 5 19 10Q19 5 14 5Q19 5 19 0ZM19 16Q19 19 22 19Q19 19 19 22Q19 19 16 19Q19 19 19 16Z" />
               </svg>
               {isLoading ? 'Building your board...' : 'Generate Vision Board'}
             </button>
             <p className="privacy-note">
-              Your name and main goal stay on your device. We don’t save your board.
+              Your name and main goal stay on your device. We don’t save your board.{' '}
+              <a href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a>
             </p>
           </div>
         </form>
